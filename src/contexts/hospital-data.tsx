@@ -12,6 +12,9 @@ import {
   createAppointment,
   createDoctor,
   createInitialState,
+  deleteAppointment,
+  deleteBooking,
+  deleteDoctor,
   getAppointments,
   getBackendHealth,
   getBookings,
@@ -39,6 +42,9 @@ interface HospitalDataContextValue {
   toggleDoctorLeave: (doctorId: number, onLeave: boolean) => Promise<void>;
   addUnavailablePeriod: (doctorId: number, period: UnavailablePeriod) => Promise<void>;
   addAppointment: (appointment: Omit<AppointmentRequest, "id">) => Promise<void>;
+  removeAppointment: (appointmentId: number) => Promise<void>;
+  removeBooking: (bookingId: number) => Promise<void>;
+  removeDoctor: (doctorId: number) => Promise<void>;
   previewSchedule: () => Promise<SchedulingResult>;
   runAndConfirmSchedule: () => Promise<SchedulingResult>;
   acceptRecoveryProposal: (
@@ -178,6 +184,47 @@ export function HospitalDataProvider({ children }: { children: ReactNode }) {
     [backendConnected],
   );
 
+  const removeAppointment = useCallback(
+    async (appointmentId: number) => {
+      if (backendConnected) {
+        await deleteAppointment(appointmentId);
+      }
+      setState((current) => ({
+        ...current,
+        appointments: current.appointments.filter((a) => a.id !== appointmentId),
+      }));
+    },
+    [backendConnected],
+  );
+
+  
+  const removeDoctor = useCallback(
+    async (doctorId: number) => {
+      if (backendConnected) {
+        await deleteDoctor(doctorId);
+      }
+      setState((current) => ({
+        ...current,
+        doctors: current.doctors.filter((d) => d.id !== doctorId),
+      }));
+    },
+    [backendConnected],
+  );
+  const removeBooking = useCallback(
+    async (bookingId: number) => {
+      if (backendConnected) {
+        await deleteBooking(bookingId);
+        await refreshFromBackend();
+        return;
+      }
+      setState((current) => ({
+        ...current,
+        bookings: current.bookings.filter((b) => b.id !== bookingId),
+      }));
+    },
+    [backendConnected, refreshFromBackend],
+  );
+
   const previewSchedule = useCallback(async () => {
     if (backendConnected) {
       return runBackendScheduling(true);
@@ -263,6 +310,9 @@ export function HospitalDataProvider({ children }: { children: ReactNode }) {
       toggleDoctorLeave,
       addUnavailablePeriod,
       addAppointment,
+      removeAppointment,
+      removeBooking,
+      removeDoctor,
       previewSchedule,
       runAndConfirmSchedule,
       acceptRecoveryProposal,
@@ -275,6 +325,9 @@ export function HospitalDataProvider({ children }: { children: ReactNode }) {
       toggleDoctorLeave,
       addUnavailablePeriod,
       addAppointment,
+      removeAppointment,
+      removeBooking,
+      removeDoctor,
       previewSchedule,
       runAndConfirmSchedule,
       acceptRecoveryProposal,

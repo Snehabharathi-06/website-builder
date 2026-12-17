@@ -422,3 +422,17 @@ export async function runScheduling(
     return previewScheduling(requests, doctors, bookings, dryRun);
   }
 }
+
+export async function deleteAppointment(id: number): Promise<void> {
+  const res = await fetch(`http://localhost:8080/api/appointments/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`Failed to delete appointment ${id}`);
+}
+
+export async function deleteBooking(id: number): Promise<void> {
+  const res = await fetch(`http://localhost:8080/api/bookings/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`Failed to delete booking ${id}`);
+}
+export async function deleteDoctor(id: number): Promise<void> {
+  const res = await fetch(`http://localhost:8080/api/doctors/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`Failed to delete doctor ${id}`);
+}

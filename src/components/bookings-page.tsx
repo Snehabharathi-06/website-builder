@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarCheck2, Clock3, RotateCw, ShieldAlert } from "lucide-react";
+import { CalendarCheck2, Clock3, RotateCw, ShieldAlert, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeading, PriorityBadge, SectionTitle, StatusBadge, formatDateTime, formatTimeRange } from "@/components/hospital-ui";
@@ -7,7 +7,7 @@ import { useHospitalData } from "@/contexts/hospital-data";
 import { previewBookingRecovery, type ConfirmedBooking, type ScheduledAppointment } from "@/services/api";
 
 export function BookingsPage() {
-  const { state, acceptRecoveryProposal } = useHospitalData();
+  const { state, acceptRecoveryProposal, removeBooking } = useHospitalData();
   const [activeBooking, setActiveBooking] = useState<number | null>(null);
   const [proposal, setProposal] = useState<ScheduledAppointment | null>(null);
   const [recoveryMessage, setRecoveryMessage] = useState("");
@@ -38,12 +38,18 @@ export function BookingsPage() {
     setRecoveryMessage("Recovery proposal rejected. The original booking is unchanged.");
   }
 
+  async function handleCancel(booking: ConfirmedBooking) {
+    if (!window.confirm(`Cancel booking BKG-${booking.id} for Patient #${booking.patientId}? This frees up ${booking.doctorName}'s slot.`)) return;
+    await removeBooking(booking.id);
+    setRecoveryMessage(`Booking BKG-${booking.id} has been cancelled. The slot is now available.`);
+  }
+
   return (
     <>
       <PageHeading
         eyebrow="Confirmed visits"
         title="Bookings"
-        description="Review confirmed appointments by time or doctor, and preview recovery when availability changes."
+        description="Review confirmed appointments by time or doctor, preview recovery, or cancel a booking."
         action={<StatusBadge tone="good">{state.bookings.length} confirmed</StatusBadge>}
       />
 
@@ -66,8 +72,8 @@ export function BookingsPage() {
           <EmptyState title="No confirmed bookings" description="Run and confirm a schedule to populate the doctor-wise schedule." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="data-table min-w-[960px]">
-              <thead><tr><th>Booking</th><th>Appointment</th><th>Patient</th><th>Doctor</th><th>Visit time</th><th>Priority</th><th>Schedule status</th><th>Recovery</th></tr></thead>
+            <table className="data-table min-w-[1040px]">
+              <thead><tr><th>Booking</th><th>Appointment</th><th>Patient</th><th>Doctor</th><th>Visit time</th><th>Priority</th><th>Schedule status</th><th>Actions</th></tr></thead>
               <tbody>
                 {orderedBookings.map((booking) => (
                   <tr key={booking.id}>
@@ -79,9 +85,14 @@ export function BookingsPage() {
                     <td><PriorityBadge priority={booking.priority} /></td>
                     <td>{booking.moved ? <StatusBadge tone="warn">Moved</StatusBadge> : <StatusBadge tone="neutral">On request</StatusBadge>}</td>
                     <td>
-                      <Button type="button" variant="outline" size="sm" onClick={() => simulateRecovery(booking)}>
-                        <RotateCw aria-hidden="true" />Preview recovery
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => simulateRecovery(booking)}>
+                          <RotateCw aria-hidden="true" />Preview recovery
+                        </Button>
+                        <Button type="button" variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleCancel(booking)}>
+                          <Trash2 aria-hidden="true" />Cancel
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}

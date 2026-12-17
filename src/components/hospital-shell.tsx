@@ -63,7 +63,7 @@ export function HospitalShell({ children }: { children: ReactNode }) {
         <div className="app-sidebar-footer hidden lg:block">
           <div className="flex items-center gap-2 text-xs font-medium text-sidebar-foreground/75">
             <span className="status-dot" />
-            {backendConnected ? "Connected to MySQL" : "Local workspace"}
+            {backendConnected ? "System Active" : "Local workspace"}
           </div>
           <p className="mt-2 text-xs leading-5 text-sidebar-foreground/50">Outpatient Operations</p>
         </div>
@@ -78,7 +78,7 @@ export function HospitalShell({ children }: { children: ReactNode }) {
           <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
             <StatusBadge tone="good">
               <span className="status-dot" />
-              {backendConnected ? "Spring Boot + MySQL Live" : "Backend offline · Demo mode"}
+              {backendConnected ? "System Online" : "Offline Mode"}
             </StatusBadge>
             <Button type="button" variant="outline" size="sm" onClick={resetDemoData}>
               <RefreshCw aria-hidden="true" />
