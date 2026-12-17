@@ -19,7 +19,7 @@ interface AppointmentForm {
 const emptyAppointment: AppointmentForm = {
   patientId: "",
   specialization: "Cardiology",
-  requestedTime: "2026-12-08T10:00",
+  requestedTime: "2026-12-17T10:00",
   durationMinutes: "30",
   priority: "ROUTINE",
   waitingMinutes: "0",
@@ -48,7 +48,7 @@ export function AppointmentsPage() {
     setForm({
       patientId: "504",
       specialization: "Cardiology",
-      requestedTime: "2026-12-08T10:00",
+      requestedTime: "2026-12-17T10:00",
       durationMinutes: "30",
       priority: "EMERGENCY",
       waitingMinutes: "5",

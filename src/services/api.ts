@@ -78,6 +78,8 @@ export interface HospitalState {
   bookings: ConfirmedBooking[];
 }
 
+const API_BASE = "http://localhost:8080/api";
+
 const priorityWeight: Record<Priority, number> = {
   EMERGENCY: 3,
   URGENT: 2,
@@ -110,7 +112,7 @@ export const initialDoctors: Doctor[] = [
     workStart: "09:00",
     workEnd: "13:00",
     onLeave: false,
-    unavailablePeriods: [{ from: "2026-12-08T11:00", to: "2026-12-08T12:00" }],
+    unavailablePeriods: [{ from: "2026-12-17T11:00", to: "2026-12-17T12:00" }],
   },
 ];
 
@@ -119,7 +121,7 @@ export const initialAppointments: AppointmentRequest[] = [
     id: 101,
     patientId: 501,
     specialization: "Cardiology",
-    requestedTime: "2026-12-08T10:00",
+    requestedTime: "2026-12-17T10:00",
     durationMinutes: 30,
     priority: "ROUTINE",
     waitingMinutes: 120,
@@ -128,7 +130,7 @@ export const initialAppointments: AppointmentRequest[] = [
     id: 102,
     patientId: 502,
     specialization: "Cardiology",
-    requestedTime: "2026-12-08T10:15",
+    requestedTime: "2026-12-17T10:15",
     durationMinutes: 30,
     priority: "URGENT",
     waitingMinutes: 45,
@@ -137,7 +139,7 @@ export const initialAppointments: AppointmentRequest[] = [
     id: 103,
     patientId: 503,
     specialization: "Dermatology",
-    requestedTime: "2026-12-08T09:30",
+    requestedTime: "2026-12-17T09:30",
     durationMinutes: 20,
     priority: "URGENT",
     waitingMinutes: 30,
@@ -175,9 +177,7 @@ function datePart(value: string): string {
 }
 
 function atMinutes(date: string, minutes: number): string {
-  const hours = Math.floor(minutes / 60)
-    .toString()
-    .padStart(2, "0");
+  const hours = Math.floor(minutes / 60).toString().padStart(2, "0");
   const remainder = (minutes % 60).toString().padStart(2, "0");
   return `${date}T${hours}:${remainder}`;
 }
@@ -335,53 +335,90 @@ export function previewBookingRecovery(
   return result.bookedAppointments[0] ?? null;
 }
 
-// TODO: connect to http://localhost:8080 — GET /api/doctors
+async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    ...init,
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  return response.json() as Promise<T>;
+}
+
+export async function getBackendHealth(): Promise<{ status: "UP" } | null> {
+  try {
+    return await fetchJson<{ status: "UP" }>("/health");
+  } catch {
+    return null;
+  }
+}
+
 export async function getDoctors(): Promise<Doctor[]> {
-  return createInitialState().doctors;
+  return fetchJson<Doctor[]>("/doctors");
 }
 
-// TODO: connect to http://localhost:8080 — POST /api/doctors
 export async function createDoctor(doctor: Omit<Doctor, "id">): Promise<Doctor> {
-  return { ...doctor, id: Date.now() };
+  return fetchJson<Doctor>("/doctors", {
+    method: "POST",
+    body: JSON.stringify(doctor),
+  });
 }
 
-// TODO: connect to http://localhost:8080 — GET /api/appointments
+export async function updateDoctor(id: number, doctor: Omit<Doctor, "id">): Promise<Doctor> {
+  return fetchJson<Doctor>(`/doctors/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(doctor),
+  });
+}
+
 export async function getAppointments(): Promise<AppointmentRequest[]> {
-  return createInitialState().appointments;
+  return fetchJson<AppointmentRequest[]>("/appointments");
 }
 
-// TODO: connect to http://localhost:8080 — POST /api/appointments
 export async function createAppointment(
   appointment: Omit<AppointmentRequest, "id">,
 ): Promise<AppointmentRequest> {
-  return { ...appointment, id: Date.now() };
+  return fetchJson<AppointmentRequest>("/appointments", {
+    method: "POST",
+    body: JSON.stringify(appointment),
+  });
 }
 
-// TODO: connect to http://localhost:8080 — GET /api/bookings
 export async function getBookings(): Promise<ConfirmedBooking[]> {
-  return [];
+  return fetchJson<ConfirmedBooking[]>("/bookings");
 }
 
-// TODO: connect to http://localhost:8080 — POST /api/scheduling/preview
-export async function getSchedulingPreview(
-  requests: AppointmentRequest[],
-  doctors: Doctor[],
-  bookings: ConfirmedBooking[] = [],
-): Promise<SchedulingResult> {
-  return previewScheduling(requests, doctors, bookings, true);
+export async function runBackendScheduling(dryRun: boolean): Promise<SchedulingResult> {
+  return fetchJson<SchedulingResult>(`/scheduling/run?dryRun=${dryRun}`, {
+    method: "POST",
+  });
 }
 
-// TODO: connect to http://localhost:8080 — POST /api/scheduling/run?dryRun=boolean
+export async function recoverBookingOnBackend(
+  bookingId: number,
+  doctorId: number,
+  start: string,
+  end: string,
+): Promise<ConfirmedBooking> {
+  return fetchJson<ConfirmedBooking>(`/bookings/${bookingId}/recover`, {
+    method: "POST",
+    body: JSON.stringify({ doctorId, start, end }),
+  });
+}
+
 export async function runScheduling(
   requests: AppointmentRequest[],
   doctors: Doctor[],
   bookings: ConfirmedBooking[] = [],
   dryRun = false,
 ): Promise<SchedulingResult> {
-  return previewScheduling(requests, doctors, bookings, dryRun);
-}
-
-// TODO: connect to http://localhost:8080 — GET /api/health
-export async function getBackendHealth(): Promise<{ status: "UP" }> {
-  return { status: "UP" };
+  try {
+    return await runBackendScheduling(dryRun);
+  } catch {
+    return previewScheduling(requests, doctors, bookings, dryRun);
+  }
 }

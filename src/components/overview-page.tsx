@@ -17,7 +17,7 @@ export function OverviewPage() {
   return (
     <>
       <PageHeading
-        eyebrow="Tuesday · 08 December 2026"
+        eyebrow="Outpatient Command Center"
         title="Overview"
         description="A live view of clinical capacity, incoming requests, and confirmed visits."
         action={
@@ -34,7 +34,7 @@ export function OverviewPage() {
         <MetricCard
           label="Total doctors"
           value={state.doctors.length}
-          supporting={`${activeDoctors} active · ${onLeaveDoctors} on leave`}
+          supporting={`${activeDoctors} active \u00B7 ${onLeaveDoctors} on leave`}
           icon={<Stethoscope className="size-5" />}
           tone="teal"
         />
@@ -70,10 +70,10 @@ export function OverviewPage() {
               <div>
                 <p className="text-sm font-semibold text-foreground">PriorityQueue ordering</p>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Emergency (3) → Urgent (2) → Routine (1)
+                  Emergency (3) \u2192 Urgent (2) \u2192 Routine (1)
                 </p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Then waiting time, longest first · requested time, earliest first
+                  Then waiting time, longest first \u00B7 requested time, earliest first
                 </p>
               </div>
             </div>
@@ -98,7 +98,7 @@ export function OverviewPage() {
               <span>GET /api/health</span>
               <Badge variant="outline" className="font-mono text-[10px]">&#123;"status":"UP"&#125;</Badge>
             </div>
-            <StatusBadge tone="good">Ready · Mock mode</StatusBadge>
+            <StatusBadge tone="good">Ready \u00B7 Mock mode</StatusBadge>
           </div>
         </section>
 
@@ -125,7 +125,7 @@ export function OverviewPage() {
                       <PriorityBadge priority={appointment.priority} />
                     </div>
                     <p className="mt-1 truncate text-xs text-muted-foreground">
-                      {appointment.specialization} · {formatDateTime(appointment.requestedTime)}
+                      {appointment.specialization} \u00B7 {formatDateTime(appointment.requestedTime)}
                     </p>
                   </div>
                   <span className="hidden text-xs tabular-nums text-muted-foreground sm:block">{appointment.waitingMinutes}m waiting</span>
@@ -139,7 +139,7 @@ export function OverviewPage() {
       <section className="mt-6 content-panel">
         <SectionTitle
           title="Confirmed schedule"
-          supporting="Today’s confirmed doctor assignments."
+          supporting="Todayâ€™s confirmed doctor assignments."
           action={
             <Link to="/bookings">
               <Button type="button" variant="outline" size="sm">Open bookings</Button>

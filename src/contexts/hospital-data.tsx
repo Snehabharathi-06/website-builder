@@ -9,9 +9,18 @@ import {
 } from "react";
 
 import {
+  createAppointment,
+  createDoctor,
   createInitialState,
+  getAppointments,
+  getBackendHealth,
+  getBookings,
+  getDoctors,
   previewScheduling,
+  recoverBookingOnBackend,
+  runBackendScheduling,
   runScheduling,
+  updateDoctor,
   type AppointmentRequest,
   type ConfirmedBooking,
   type Doctor,
@@ -24,27 +33,21 @@ const STORAGE_KEY = "hospital-scheduling-demo-v1";
 
 interface HospitalDataContextValue {
   state: HospitalState;
+  backendConnected: boolean;
   resetDemoData: () => void;
-  addDoctor: (doctor: Omit<Doctor, "id">) => void;
-  toggleDoctorLeave: (doctorId: number, onLeave: boolean) => void;
-  addUnavailablePeriod: (doctorId: number, period: UnavailablePeriod) => void;
-  addAppointment: (appointment: Omit<AppointmentRequest, "id">) => void;
-  previewSchedule: () => SchedulingResult;
+  addDoctor: (doctor: Omit<Doctor, "id">) => Promise<void>;
+  toggleDoctorLeave: (doctorId: number, onLeave: boolean) => Promise<void>;
+  addUnavailablePeriod: (doctorId: number, period: UnavailablePeriod) => Promise<void>;
+  addAppointment: (appointment: Omit<AppointmentRequest, "id">) => Promise<void>;
+  previewSchedule: () => Promise<SchedulingResult>;
   runAndConfirmSchedule: () => Promise<SchedulingResult>;
-  acceptRecoveryProposal: (bookingId: number, proposal: NonNullable<ReturnType<typeof previewScheduling>["bookedAppointments"][number]>) => void;
+  acceptRecoveryProposal: (
+    bookingId: number,
+    proposal: NonNullable<ReturnType<typeof previewScheduling>["bookedAppointments"][number]>,
+  ) => Promise<void>;
 }
 
 const HospitalDataContext = createContext<HospitalDataContextValue | null>(null);
-
-function isHospitalState(value: unknown): value is HospitalState {
-  if (!value || typeof value !== "object") return false;
-  const candidate = value as Partial<HospitalState>;
-  return (
-    Array.isArray(candidate.doctors) &&
-    Array.isArray(candidate.appointments) &&
-    Array.isArray(candidate.bookings)
-  );
-}
 
 function nextId(items: Array<{ id: number }>): number {
   return items.reduce((largest, item) => Math.max(largest, item.id), 0) + 1;
@@ -52,68 +55,142 @@ function nextId(items: Array<{ id: number }>): number {
 
 export function HospitalDataProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<HospitalState>(() => createInitialState());
-  const [storageReady, setStorageReady] = useState(false);
+  const [backendConnected, setBackendConnected] = useState(false);
 
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (isHospitalState(parsed)) setState(parsed);
-      }
-    } catch {
-      window.localStorage.removeItem(STORAGE_KEY);
+  const refreshFromBackend = useCallback(async () => {
+    const health = await getBackendHealth();
+    if (!health || health.status !== "UP") {
+      setBackendConnected(false);
+      return false;
     }
-    setStorageReady(true);
+    const [doctors, allAppointments, bookings] = await Promise.all([
+      getDoctors(),
+      getAppointments(),
+      getBookings(),
+    ]);
+    const bookedIds = new Set(bookings.map((b) => b.appointmentId));
+    const pendingAppointments = allAppointments.filter((a) => !bookedIds.has(a.id));
+    setState({ doctors, appointments: pendingAppointments, bookings });
+    setBackendConnected(true);
+    return true;
   }, []);
 
   useEffect(() => {
-    if (!storageReady) return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [state, storageReady]);
+    refreshFromBackend().catch(() => setBackendConnected(false));
+  }, [refreshFromBackend]);
 
-  const resetDemoData = useCallback(() => setState(createInitialState()), []);
+  const resetDemoData = useCallback(async () => {
+    const live = await refreshFromBackend();
+    if (!live) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      setState(createInitialState());
+    }
+  }, [refreshFromBackend]);
 
-  const addDoctor = useCallback((doctor: Omit<Doctor, "id">) => {
-    setState((current) => ({
-      ...current,
-      doctors: [...current.doctors, { ...doctor, id: nextId(current.doctors) }],
-    }));
-  }, []);
-
-  const toggleDoctorLeave = useCallback((doctorId: number, onLeave: boolean) => {
-    setState((current) => ({
-      ...current,
-      doctors: current.doctors.map((doctor) =>
-        doctor.id === doctorId ? { ...doctor, onLeave } : doctor,
-      ),
-    }));
-  }, []);
-
-  const addUnavailablePeriod = useCallback((doctorId: number, period: UnavailablePeriod) => {
-    setState((current) => ({
-      ...current,
-      doctors: current.doctors.map((doctor) =>
-        doctor.id === doctorId
-          ? { ...doctor, unavailablePeriods: [...doctor.unavailablePeriods, period] }
-          : doctor,
-      ),
-    }));
-  }, []);
-
-  const addAppointment = useCallback((appointment: Omit<AppointmentRequest, "id">) => {
-    setState((current) => ({
-      ...current,
-      appointments: [...current.appointments, { ...appointment, id: nextId(current.appointments) }],
-    }));
-  }, []);
-
-  const previewSchedule = useCallback(
-    () => previewScheduling(state.appointments, state.doctors, state.bookings, true),
-    [state],
+  const addDoctor = useCallback(
+    async (doctor: Omit<Doctor, "id">) => {
+      if (backendConnected) {
+        const created = await createDoctor(doctor);
+        setState((current) => ({ ...current, doctors: [...current.doctors, created] }));
+        return;
+      }
+      setState((current) => ({
+        ...current,
+        doctors: [...current.doctors, { ...doctor, id: nextId(current.doctors) }],
+      }));
+    },
+    [backendConnected],
   );
 
+  const toggleDoctorLeave = useCallback(
+    async (doctorId: number, onLeave: boolean) => {
+      const target = state.doctors.find((d) => d.id === doctorId);
+      if (backendConnected && target) {
+        const updated = await updateDoctor(doctorId, {
+          name: target.name,
+          specialization: target.specialization,
+          workStart: target.workStart,
+          workEnd: target.workEnd,
+          onLeave,
+          unavailablePeriods: target.unavailablePeriods,
+        });
+        setState((current) => ({
+          ...current,
+          doctors: current.doctors.map((d) => (d.id === doctorId ? updated : d)),
+        }));
+        return;
+      }
+      setState((current) => ({
+        ...current,
+        doctors: current.doctors.map((doctor) =>
+          doctor.id === doctorId ? { ...doctor, onLeave } : doctor,
+        ),
+      }));
+    },
+    [backendConnected, state.doctors],
+  );
+
+  const addUnavailablePeriod = useCallback(
+    async (doctorId: number, period: UnavailablePeriod) => {
+      const target = state.doctors.find((d) => d.id === doctorId);
+      if (backendConnected && target) {
+        const updated = await updateDoctor(doctorId, {
+          name: target.name,
+          specialization: target.specialization,
+          workStart: target.workStart,
+          workEnd: target.workEnd,
+          onLeave: target.onLeave,
+          unavailablePeriods: [...target.unavailablePeriods, period],
+        });
+        setState((current) => ({
+          ...current,
+          doctors: current.doctors.map((d) => (d.id === doctorId ? updated : d)),
+        }));
+        return;
+      }
+      setState((current) => ({
+        ...current,
+        doctors: current.doctors.map((doctor) =>
+          doctor.id === doctorId
+            ? { ...doctor, unavailablePeriods: [...doctor.unavailablePeriods, period] }
+            : doctor,
+        ),
+      }));
+    },
+    [backendConnected, state.doctors],
+  );
+
+  const addAppointment = useCallback(
+    async (appointment: Omit<AppointmentRequest, "id">) => {
+      if (backendConnected) {
+        const created = await createAppointment(appointment);
+        setState((current) => ({
+          ...current,
+          appointments: [...current.appointments, created],
+        }));
+        return;
+      }
+      setState((current) => ({
+        ...current,
+        appointments: [...current.appointments, { ...appointment, id: nextId(current.appointments) }],
+      }));
+    },
+    [backendConnected],
+  );
+
+  const previewSchedule = useCallback(async () => {
+    if (backendConnected) {
+      return runBackendScheduling(true);
+    }
+    return previewScheduling(state.appointments, state.doctors, state.bookings, true);
+  }, [backendConnected, state]);
+
   const runAndConfirmSchedule = useCallback(async () => {
+    if (backendConnected) {
+      const res = await runBackendScheduling(false);
+      await refreshFromBackend();
+      return res;
+    }
     const result = await runScheduling(state.appointments, state.doctors, state.bookings, false);
     let bookingId = nextId(state.bookings);
     const requestById = new Map(state.appointments.map((appointment) => [appointment.id, appointment]));
@@ -149,10 +226,15 @@ export function HospitalDataProvider({ children }: { children: ReactNode }) {
     }));
 
     return { ...result, bookedAppointments: confirmed };
-  }, [state]);
+  }, [backendConnected, refreshFromBackend, state]);
 
   const acceptRecoveryProposal = useCallback(
-    (bookingId: number, proposal: SchedulingResult["bookedAppointments"][number]) => {
+    async (bookingId: number, proposal: SchedulingResult["bookedAppointments"][number]) => {
+      if (backendConnected) {
+        await recoverBookingOnBackend(bookingId, proposal.doctorId, proposal.start, proposal.end);
+        await refreshFromBackend();
+        return;
+      }
       setState((current) => ({
         ...current,
         bookings: current.bookings.map((booking) =>
@@ -169,11 +251,13 @@ export function HospitalDataProvider({ children }: { children: ReactNode }) {
         ),
       }));
     },
+    [backendConnected, refreshFromBackend],
   );
 
   const value = useMemo(
     () => ({
       state,
+      backendConnected,
       resetDemoData,
       addDoctor,
       toggleDoctorLeave,
@@ -185,6 +269,7 @@ export function HospitalDataProvider({ children }: { children: ReactNode }) {
     }),
     [
       state,
+      backendConnected,
       resetDemoData,
       addDoctor,
       toggleDoctorLeave,

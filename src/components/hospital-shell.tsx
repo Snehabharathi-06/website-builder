@@ -6,7 +6,7 @@ import {
   CalendarClock,
   ClipboardList,
   LayoutDashboard,
-  RotateCcw,
+  RefreshCw,
   Stethoscope,
 } from "lucide-react";
 
@@ -25,7 +25,7 @@ const navigation = [
 
 export function HospitalShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const { resetDemoData } = useHospitalData();
+  const { resetDemoData, backendConnected } = useHospitalData();
 
   return (
     <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[252px_minmax(0,1fr)]">
@@ -63,27 +63,26 @@ export function HospitalShell({ children }: { children: ReactNode }) {
         <div className="app-sidebar-footer hidden lg:block">
           <div className="flex items-center gap-2 text-xs font-medium text-sidebar-foreground/75">
             <span className="status-dot" />
-            Local demo workspace
+            {backendConnected ? "Connected to MySQL" : "Local workspace"}
           </div>
-          <p className="mt-2 text-xs leading-5 text-sidebar-foreground/50">Tuesday · 08 Dec 2026</p>
+          <p className="mt-2 text-xs leading-5 text-sidebar-foreground/50">Outpatient Operations</p>
         </div>
       </aside>
 
       <div className="min-w-0">
         <header className="app-topbar">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">Tuesday, December 8, 2026</p>
-            <p className="mt-1 text-sm font-semibold text-foreground">Hospital operations</p>
+            <p className="text-xs font-medium text-muted-foreground">Outpatient Clinical Scheduling</p>
+            <p className="mt-0.5 text-sm font-semibold text-foreground">Hospital Operations</p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
             <StatusBadge tone="good">
               <span className="status-dot" />
-              Backend contract ready · Mock mode
+              {backendConnected ? "Spring Boot + MySQL Live" : "Backend offline · Demo mode"}
             </StatusBadge>
             <Button type="button" variant="outline" size="sm" onClick={resetDemoData}>
-              <RotateCcw aria-hidden="true" />
-              <span className="hidden sm:inline">Reset demo data</span>
-              <span className="sm:hidden">Reset</span>
+              <RefreshCw aria-hidden="true" />
+              <span className="hidden sm:inline">Refresh</span>
             </Button>
           </div>
         </header>
