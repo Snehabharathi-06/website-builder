@@ -45,7 +45,7 @@ export function DoctorsPage() {
   async function handleAddPeriod(doctorId: number) {
     const entry = blockedInputs[doctorId];
     if (!entry?.start || !entry?.end) return;
-    await addUnavailablePeriod(doctorId, { start: entry.start, end: entry.end });
+    const s = entry.start.length === 16 ? entry.start + ":00" : entry.start; const e = entry.end.length === 16 ? entry.end + ":00" : entry.end; await addUnavailablePeriod(doctorId, { start: s, end: e });
     setBlockedInputs((prev) => ({ ...prev, [doctorId]: { start: "", end: "" } }));
   }
 
@@ -211,7 +211,7 @@ export function DoctorsPage() {
                       <ul className="mt-2 space-y-1 text-xs text-foreground">
                         {doctor.unavailablePeriods.map((period, idx) => (
                           <li key={idx}>
-                            {formatDateTime(period.start)} – {formatDateTime(period.end)}
+                            {formatDateTime((period as any).start ?? (period as any).from ?? "")} – {formatDateTime((period as any).end ?? (period as any).to ?? "")}
                           </li>
                         ))}
                       </ul>

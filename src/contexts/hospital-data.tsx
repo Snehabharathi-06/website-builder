@@ -1,3 +1,17 @@
+function normalizeDoctor(d: any) {
+  return {
+    ...d,
+    unavailablePeriods: Array.isArray(d?.unavailablePeriods)
+      ? d.unavailablePeriods.map((p: any) => ({
+          ...p,
+          start: p.start ?? p.from ?? "",
+          end: p.end ?? p.to ?? "",
+          from: p.from ?? p.start ?? "",
+          to: p.to ?? p.end ?? "",
+        }))
+      : [],
+  };
+}
 import {
   createContext,
   useCallback,
@@ -122,7 +136,7 @@ export function HospitalDataProvider({ children }: { children: ReactNode }) {
         });
         setState((current) => ({
           ...current,
-          doctors: current.doctors.map((d) => (d.id === doctorId ? updated : d)),
+          doctors: current.doctors.map((d) => (d.id === doctorId ? normalizeDoctor(updated) : d)),
         }));
         return;
       }
@@ -146,11 +160,11 @@ export function HospitalDataProvider({ children }: { children: ReactNode }) {
           workStart: target.workStart,
           workEnd: target.workEnd,
           onLeave: target.onLeave,
-          unavailablePeriods: [...target.unavailablePeriods, period],
+          unavailablePeriods: [...target.unavailablePeriods, period].map((p: any) => ({ from: p.from ?? p.start, to: p.to ?? p.end, start: p.start ?? p.from, end: p.end ?? p.to })),
         });
         setState((current) => ({
           ...current,
-          doctors: current.doctors.map((d) => (d.id === doctorId ? updated : d)),
+          doctors: current.doctors.map((d) => (d.id === doctorId ? normalizeDoctor(updated) : d)),
         }));
         return;
       }
