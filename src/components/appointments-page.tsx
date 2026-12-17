@@ -12,6 +12,7 @@ interface PatientDetails {
   age: string;
   gender: string;
   phone: string;
+  email?: string;
   symptoms: string;
 }
 
@@ -32,6 +33,7 @@ const emptyAppointment: AppointmentForm = {
   age: "",
   gender: "Female",
   phone: "",
+  email: "",
   symptoms: "",
   specialization: "Cardiology",
   requestedTime: "2026-12-17T10:00",
@@ -74,6 +76,7 @@ export function AppointmentsPage() {
         age: form.age.trim(),
         gender: form.gender,
         phone: form.phone.trim(),
+        email: (form.email ?? "").trim(),
         symptoms: form.symptoms.trim(),
       },
     }));
@@ -96,6 +99,7 @@ export function AppointmentsPage() {
       age: "58",
       gender: "Male",
       phone: "9876543210",
+      email: "patient@example.com",
       symptoms: "Acute chest discomfort and shortness of breath",
       specialization: "Cardiology",
       requestedTime: "2026-12-17T10:00",
@@ -148,6 +152,9 @@ export function AppointmentsPage() {
           </FormField>
           <FormField label="Phone Number">
             <Input type="tel" value={form.phone} placeholder="e.g. 9876543210" onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+          </FormField>
+          <FormField label="Patient Email">
+            <Input type="email" value={form.email ?? ""} placeholder="patient@example.com" onChange={(event) => setForm({ ...form, email: event.target.value })} />
           </FormField>
           <FormField label="Symptoms / Reason for Visit">
             <Input type="text" value={form.symptoms} placeholder="e.g. Chest discomfort, check-up" onChange={(event) => setForm({ ...form, symptoms: event.target.value })} />
@@ -203,6 +210,7 @@ export function AppointmentsPage() {
                               details.age ? `${details.age}y` : "",
                               details.gender,
                               details.phone,
+                              details.email,
                             ].filter(Boolean).join(" · ")}
                             {details.symptoms ? ` — ${details.symptoms}` : ""}
                           </div>
